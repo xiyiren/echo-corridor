@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>回声回廊 — 校园悬疑互动叙事</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=ZCOOL+KuaiLe&display=swap');
+
+  body {
+    background: #0a0a12;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Noto Serif SC', serif;
+    padding: 12px;
+  }
+
+  #game-container {
+    width: 100%;
+    max-width: 780px;
+    height: 92vh;
+    max-height: 720px;
+    background: linear-gradient(160deg, #10101e 0%, #1a1a2e 100%);
+    border-radius: 18px;
+    border: 2px solid #2a3a5c;
+    box-shadow: 0 0 60px rgba(0, 180, 200, 0.08), inset 0 0 80px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* === Title / Menu === */
+  #title-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 30px;
+    text-align: center;
+    background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a12 100%);
+  }
+  #title-screen h1 {
+    font-size: clamp(2rem, 6vw, 3.4rem);
+    color: #7ecdd0;
+    text-shadow: 0 0 30px rgba(126,205,208,0.3), 0 2px 0 #2a5a5c;
+    letter-spacing: 8px;
+    margin-bottom: 8px;
+  }
+  #title-screen .subtitle {
+    color: #8889a0;
+    font-size: clamp(0.8rem, 2vw, 1rem);
+    margin-bottom: 40px;
+    letter-spacing: 4px;
+  }
+  #title-screen .tagline {
+    color: #6a6b80;
+    font-size: 0.85rem;
+    margin-bottom: 32px;
+    font-style: italic;
+  }
+  .menu-btn {
+    background: transparent;
+    border: 2px solid #3a5a6c;
+    color: #b0c8d0;
+    padding: 12px 48px;
+    margin: 6px 0;
+    font-size: 1rem;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.3s;
+    letter-spacing: 2px;
+    width: 240px;
+  }
+  .menu-btn:hover { background: rgba(126,205,208,0.1); border-color: #7ecdd0; color: #7ecdd0; }
+
+  /* === Game UI === */
+  #game-screen { flex: 1; display: none; flex-direction: column; height: 100%; }
+
+  /* Top bar */
+  #top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.4);
+    border-bottom: 1px solid #1a2a3c;
+    flex-shrink: 0;
+  }
+  #top-bar .chapter-title { color: #7ecdd0; font-size: 0.8rem; letter-spacing: 2px; }
+  #top-bar .char-stats {
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .char-stat {
+    font-size: 0.65rem; color: #6a8a9a; background: rgba(0,0,0,0.3);
+    padding: 2px 8px; border-radius: 10px; border: 1px solid #1a2a3c;
+  }
+  .char-stat.active { border-color: #7ecdd0; color: #9ad0d8; }
+
+  /* Scene display area */
+  #scene-area {
+    flex: 1;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow-y: auto;
+    position: relative;
+    background: radial-gradient(ellipse at 50% 0%, #14142a 0%, #0a0a12 100%);
+  }
+  #scene-area::-webkit-scrollbar { width: 4px; }
+  #scene-area::-webkit-scrollbar-thumb { background: #2a3a5c; border-radius: 2px; }
+
+  /* Background atmosphere */
+  #bg-layer {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    opacity: 0.12;
+    transition: opacity 1s;
+  }
+  .bg-corridor { background: linear-gradient(180deg, transparent 60%, #1a2a4a 100%); }
+  .bg-library { background: linear-gradient(180deg, transparent 60%, #2a1a1a 100%); }
+  .bg-outside { background: linear-gradient(180deg, transparent 60%, #1a2a1a 100%); }
+  .bg-dark { background: linear-gradient(180deg, transparent 60%, #0a0a1a 100%); }
+  .bg-classroom { background: linear-gradient(180deg, transparent 60%, #2a2a1a 100%); }
+
+  /* Speaker name */
+  #speaker-name {
+    color: #e0c080;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    min-height: 1.4em;
+    position: relative;
+    z-index: 1;
+  }
+  #speaker-name.narrator { color: #7ea0b0; font-style: italic; }
+
+  /* Dialogue text */
+  #dialogue-text {
+    color: #c8cad0;
+    font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+    line-height: 1.9;
+    min-height: 3.8em;
+    position: relative;
+    z-index: 1;
+  }
+  #dialogue-text .cursor {
+    display: inline-block;
+    width: 2px; height: 1.1em;
+    background: #7ecdd0;
+    margin-left: 2px;
+    animation: blink 0.7s step-end infinite;
+    vertical-align: text-bottom;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  #dialogue-text .glow {
+    color: #7ecdd0;
+    text-shadow: 0 0 20px rgba(126,205,208,0.3);
+  }
+  #dialogue-text .whisper {
+    color: #8a8aa0;
+    font-style: italic;
+  }
+
+  /* Continue hint */
+  #continue-hint {
+    color: #3a5a6c;
+    font-size: 0.75rem;
+    text-align: right;
+    margin-top: 12px;
+    animation: pulse 2s ease-in-out infinite;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+  /* Choices */
+  #choices-area {
+    padding: 12px 24px 18px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .choice-btn {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid #2a3a5c;
+    color: #b0c8d0;
+    padding: 12px 18px;
+    font-size: clamp(0.85rem, 2vw, 0.95rem);
+    font-family: inherit;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: left;
+    letter-spacing: 0.5px;
+  }
+  .choice-btn:hover {
+    background: rgba(126,205,208,0.12);
+    border-color: #5a9aa8;
+    color: #7ecdd0;
+    transform: translateX(4px);
+  }
+  .choice-btn .choice-hint {
+    font-size: 0.7rem; color: #5a6a7a; display: block; margin-top: 2px;
+  }
+
+  /* Bottom bar */
+  #bottom-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: rgba(0,0,0,0.4);
+    border-top: 1px solid #1a2a3c;
+    flex-shrink: 0;
+  }
+  #bottom-bar button {
+    background: transparent;
+    border: 1px solid #2a3a5c;
+    color: #6a8a9a;
+    padding: 4px 14px;
+    font-size: 0.75rem;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.3s;
+  }
+  #bottom-bar button:hover { border-color: #5a9aa8; color: #9ad0d8; }
+
+  /* === Save/Load panel === */
+  #save-panel, #load-panel {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(5,5,15,0.95);
+    z-index: 100;
+    flex-direction: column;
+    padding: 30px;
+  }
+  #save-panel.active, #load-panel.active { display: flex; }
+  .panel-title {
+    color: #7ecdd0; font-size: 1.2rem; letter-spacing: 4px;
+    margin-bottom: 20px; text-align: center;
+  }
+  .panel-close {
+    position: absolute; top: 16px; right: 20px;
+    background: none; border: none; color: #6a8a9a;
+    font-size: 1.5rem; cursor: pointer;
+  }
+  .slot-grid { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .save-slot {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid #1a2a3c;
+    border-radius: 8px;
+    padding: 14px 18px;
+    color: #b0c8d0;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: inherit;
+    text-align: left;
+  }
+  .save-slot:hover { border-color: #5a9aa8; background: rgba(126,205,208,0.06); }
+  .save-slot .slot-time { font-size: 0.7rem; color: #5a6a7a; display: block; }
+  .save-slot .slot-scene { font-size: 0.85rem; margin-top: 4px; }
+  .save-slot.empty { color: #4a5a6a; font-style: italic; }
+
+  /* Ending screen */
+  #ending-screen {
+    flex: 1; display: none;
+    flex-direction: column; justify-content: center; align-items: center;
+    padding: 40px; text-align: center;
+    background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a12 100%);
+  }
+  .ending-title {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    margin-bottom: 16px;
+    letter-spacing: 4px;
+  }
+  .ending-ending1 { color: #ffd700; text-shadow: 0 0 30px rgba(255,215,0,0.3); }
+  .ending-ending2 { color: #c0c0c0; text-shadow: 0 0 20px rgba(192,192,192,0.2); }
+  .ending-ending3 { color: #8a8a8a; }
+  .ending-ending4 { color: #b08060; }
+  .ending-ending5 { color: #c04040; text-shadow: 0 0 20px rgba(192,64,64,0.3); }
+
+  .ending-desc { color: #a0a8b0; line-height: 2; margin: 20px 0 30px; font-size: clamp(0.85rem, 2vw, 1rem); }
+
+  /* Mobile */
+  @media (max-width: 500px) {
+    #game-container { height: 96vh; max-height: none; border-radius: 12px; }
+    #scene-area { padding: 14px 16px; }
+    #choices-area { padding: 10px 16px 14px; }
+    .choice-btn { padding: 10px 14px; }
+    #top-bar { flex-direction: column; align-items: flex-start; gap: 4px; }
+    #top-bar .char-stats { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <h1>回声回廊</h1>
+    <div class="subtitle">ECHO CORRIDOR</div>
+    <div class="tagline">—— 有些声音，不该被遗忘</div>
+    <button class="menu-btn" onclick="startGame()">开始新游戏</button>
+    <button class="menu-btn" onclick="showLoadPanel(true)">继续游戏</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen">
+    <!-- Top Bar -->
+    <div id="top-bar">
+      <div class="chapter-title" id="chapter-title">序幕</div>
+      <div class="char-stats" id="char-stats"></div>
+    </div>
+
+    <!-- Scene Area -->
+    <div id="scene-area">
+      <div id="bg-layer" class="bg-dark"></div>
+      <div id="speaker-name"></div>
+      <div id="dialogue-text"></div>
+      <div id="continue-hint" onclick="continueText()">▼ 点击继续</div>
+    </div>
+
+    <!-- Choices -->
+    <div id="choices-area"></div>
+
+    <!-- Bottom Bar -->
+    <div id="bottom-bar">
+      <button onclick="showHistory()">📖 对话记录</button>
+      <div>
+        <button onclick="showSavePanel(true)" style="margin-right:6px">💾 存档</button>
+        <button onclick="showLoadPanel(true)">📂 读档</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ending Screen -->
+  <div id="ending-screen">
+    <div class="ending-title" id="ending-title"></div>
+    <div class="ending-desc" id="ending-desc"></div>
+    <button class="menu-btn" onclick="backToTitle()">返回主菜单</button>
+  </div>
+
+  <!-- Save Panel -->
+  <div id="save-panel">
+    <button class="panel-close" onclick="showSavePanel(false)">✕</button>
+    <div class="panel-title">💾 存档</div>
+    <div class="slot-grid" id="save-slots"></div>
+  </div>
+
+  <!-- Load Panel -->
+  <div id="load-panel">
+    <button class="panel-close" onclick="showLoadPanel(false)">✕</button>
+    <div class="panel-title">📂 读档</div>
+    <div class="slot-grid" id="load-slots"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  GAME STATE
+// ============================================================
+const G = {
+  scene: null,
+  flags: {},
+  stats: { 林悦: 0, 陈默: 0, 苏晓: 0, 赵教授: 0, 小艾: 0, 老张: 0 },
+  history: [],
+  chapter: '序幕',
+  storyPoints: 0,
+  // engine state
+  _typing: false,
+  _currentSceneId: null,
+  _sceneQueue: [],
+  _choicesActive: false,
+  _choiceCallbacks: null,
+};
+
+const SAVE_KEY = 'echo_corridor_save';
+
+// ============================================================
+//  STORY DATA
+// ============================================================
+const STORY = {
+
+// ===== META =====
+meta: {
+  chapters: {
+    'prologue': '序幕',
+    'ch1': '第一章：回声',
+    'ch2': '第二章：追查',
+    'ch3': '第三章：回廊',
+  }
+},
+
+scenes: {
+
+// ========================
+//  PROLOGUE
+// ========================
+'prologue_1': {
+  speaker: null, chapter: 'prologue',
+  text: ['合肥工业大学翡翠湖校区。', '三号教学楼，三楼走廊。', '这里有一条长长的走廊，白天是自习室的必经之路，到了晚上十点以后，却几乎没有人经过。', '最近，有学生反映说——深夜路过时，能听到走廊里传来奇怪的"回声"。', '像是有人在低声说话。', '可走近一看，什么也没有。'],
+  next: 'prologue_2'
+},
+'prologue_2': {
+  speaker: null, chapter: 'prologue',
+  text: ['新闻社的例会刚结束，社长林悦把你叫住了。'],
+  next: 'prologue_3'
+},
+'prologue_3': {
+  speaker: '林悦', chapter: 'prologue',
+  text: ['嘿，你等一下！', '有个活儿我觉得特别适合你。'],
+  effects: { storyPoints: 1 },
+  next: 'prologue_4'
+},
+'prologue_4': {
+  speaker: '林悦', chapter: 'prologue',
+  text: ['你最近有没有听说三教三楼那个"回声"传说？', '我朋友圈都被刷屏了，有人说听到了奇怪的呢喃声，还有人说看到了人影……', '我想让你去调查一下，写一篇报道。'],
+  next: 'prologue_choice1'
+},
+'prologue_choice1': {
+  speaker: '林悦', chapter: 'prologue',
+  text: '怎么样，敢接吗？',
+  choices: [
+    { text: '当然，交给我吧', hint: '自信满满', next: 'prologue_accept', effects: { storyPoints: 1, 林悦: 1 } },
+    { text: '有点玄乎……我试试', hint: '半信半疑', next: 'prologue_accept2', effects: { 林悦: 0 } }
+  ]
+},
+'prologue_accept': {
+  speaker: '林悦', chapter: 'prologue',
+  text: ['好！我就知道你靠谱。', '这是钥匙，三教晚上可以进去。有什么发现第一时间告诉我。'],
+  next: 'prologue_tips'
+},
+'prologue_accept2': {
+  speaker: '林悦', chapter: 'prologue',
+  text: ['哈哈别紧张，也不一定真有什么。', '就是最近热度高，咱们新闻社得跟一下。', '这是钥匙，你去看看就行。'],
+  next: 'prologue_tips'
+},
+'prologue_tips': {
+  speaker: null, chapter: 'prologue',
+  text: ['你把钥匙收进口袋，走出了新闻社的办公室。', '夜风吹过来，你下意识地裹紧了外套。', '三教的走廊里，真的会有什么吗？'],
+  effects: { storyPoints: 1 },
+  next: 'ch1_start'
+},
+
+// ========================
+//  CHAPTER 1
+// ========================
+'ch1_start': {
+  speaker: null, chapter: 'ch1',
+  text: ['晚上九点半，三号教学楼。', '大部分教室已经熄灯了，走廊里只有应急灯发出微弱的绿光。', '你的脚步声在空旷的走廊里格外清晰。', '……', '起初一切正常。你走完了整条三楼走廊，什么也没发现。', '你正准备离开的时候——'],
+  next: 'ch1_echo'
+},
+'ch1_echo': {
+  speaker: null, chapter: 'ch1',
+  text: ['……嗯？'],
+  bg: 'corridor',
+  next: 'ch1_echo2'
+},
+'ch1_echo2': {
+  speaker: null, chapter: 'ch1',
+  text: ['从走廊尽头，隐隐约约传来了一个声音。', '很低，很远，像是风穿过缝隙的呜咽——但又有某种韵律。', '你屏住呼吸，循着声音走过去。', '声音越来越清晰……', '是有人在说话。断断续续的，听不清内容，像是旧录音带里的残片。'],
+  effects: { storyPoints: 1 },
+  next: 'ch1_echo3'
+},
+'ch1_echo3': {
+  speaker: '??', chapter: 'ch1',
+  text: ['……对不起……', '……真的……对不起……'],
+  next: 'ch1_reaction'
+},
+'ch1_reaction': {
+  speaker: null, chapter: 'ch1',
+  text: ['你的后背一阵发凉。', '走廊尽头，空无一人。', '你打开手机的手电筒照了照——什么都没有。但声音确实就在那里，近在咫尺。', '然后声音停了。走廊恢复了寂静。'],
+  effects: { storyPoints: 1 },
+  next: 'ch1_choice1'
+},
+'ch1_choice1': {
+  speaker: null, chapter: 'ch1',
+  text: '你现在怎么做？',
+  choices: [
+    { text: '立刻打电话告诉林悦', hint: '先汇报情况', next: 'ch1_tell_lins', effects: { 林悦: 2 } },
+    { text: '找熟悉的同学商量', hint: '跟室友苏晓聊聊', next: 'ch1_talk_su', effects: { 苏晓: 1 } },
+    { text: '第二天去图书馆查资料', hint: '自己先做功课', next: 'ch1_library', effects: { storyPoints: 1 } }
+  ]
+},
+
+/* Branch A: Tell Lin Yue */
+'ch1_tell_lins': {
+  speaker: '林悦', chapter: 'ch1',
+  text: ['什么？你真的听到了？', '天哪这个料太棒了！', '诶等等……你说声音说的是"对不起"？'],
+  effects: { 林悦: 1 },
+  next: 'ch1_tell_lins2'
+},
+'ch1_tell_lins2': {
+  speaker: '林悦', chapter: 'ch1',
+  text: ['我查了一下，三教那片儿……几十年前好像出过事。', '据说有个外语系的学生在教室里……走了极端。'],
+  next: 'ch1_tell_lins3'
+},
+'ch1_tell_lins3': {
+  speaker: '林悦', chapter: 'ch1',
+  text: ['要不你去找赵教授问问？他在学校待了三十年了，肯定知道什么。', '我这边再帮你找找以前的校报档案。'],
+  next: 'ch1_lin_end'
+},
+'ch1_lin_end': {
+  speaker: null, chapter: 'ch1',
+  text: ['挂了电话，你发现自己的手还在微微发抖。', '不是害怕——是一种说不清的……异样感。', '那句"对不起"，到底是对谁说的？'],
+  effects: { storyPoints: 1 },
+  next: 'ch2_start'
+},
+
+/* Branch B: Talk to Su Xiao */
+'ch1_talk_su': {
+  speaker: '苏晓', chapter: 'ch1',
+  text: ['你大半夜跑三教去了？？', '……', '好吧，其实我也听说过那个传说。'],
+  effects: { 苏晓: 1 },
+  next: 'ch1_talk_su2'
+},
+'ch1_talk_su2': {
+  speaker: '苏晓', chapter: 'ch1',
+  text: ['我大一的时候就听学姐说过了，说三教三楼闹鬼。', '但我听说的是另一个版本——不是外语系学生，而是一个考研的学长，压力太大……', '不过这些都是传闻啦，谁知道真假。'],
+  next: 'ch1_talk_su3'
+},
+'ch1_talk_su3': {
+  speaker: '苏晓', chapter: 'ch1',
+  text: ['对了！学校论坛上有个老帖子，讲的就是三教的故事。', '好像是门卫老张发的，他在学校干了好几十年了。', '你要不去问问他？'],
+  next: 'ch1_su_end'
+},
+'ch1_su_end': {
+  speaker: null, chapter: 'ch1',
+  text: ['苏晓虽然平时大大咧咧的，但你注意到她说这事的时候，眼神有点躲闪。', '她是不是知道更多，但没有说？'],
+  effects: { storyPoints: 1 },
+  next: 'ch2_start'
+},
+
+/* Branch C: Library Research */
+'ch1_library': {
+  speaker: null, chapter: 'ch1',
+  text: ['第二天一早，你来到了校图书馆四楼的报刊阅览室。', '泛黄的报纸堆叠在桌面上，你翻开了三十年前的校报。', '……然后你找到了它。', '一篇1997年的报道，在第三版的角落。'],
+  effects: { storyPoints: 2 },
+  next: 'ch1_lib2'
+},
+'ch1_lib2': {
+  speaker: null, chapter: 'ch1',
+  text: ['《我校一名学生不幸离世，校方呼吁关注心理健康》', '报道很简短，措辞克制。一名外语系女生在教室结束了自己的生命。', '没有提到具体原因，没有提到后续。', '但那间教室的编号——正是你昨晚听到声音的位置。'],
+  next: 'ch1_lib3'
+},
+'ch1_lib3': {
+  speaker: null, chapter: 'ch1',
+  text: ['你合上报纸，手心有些出汗。', '三十年过去了。没有人再提起这件事。', '但那个声音，却一直在那里。'],
+  effects: { storyPoints: 2 },
+  next: 'ch1_lib_meet'
+},
+'ch1_lib_meet': {
+  speaker: '小艾', chapter: 'ch1',
+  text: ['……你在查三教的新闻？'],
+  effects: { 小艾: 1 },
+  next: 'ch1_lib_meet2'
+},
+'ch1_lib_meet2': {
+  speaker: '小艾', chapter: 'ch1',
+  text: ['我是图书馆的管理员，叫我小艾就好。', '你来查这个……是听到什么了吗？'],
+  next: 'ch1_lib_meet3'
+},
+'ch1_lib_meet3': {
+  speaker: '小艾', chapter: 'ch1',
+  text: ['其实……关于这件事，还有一些更详细的资料。', '不过不在公开阅览区，在特藏室。如果你真的感兴趣，我可以帮你申请查阅。', '明天下午来吧。'],
+  effects: { 小艾: 1, storyPoints: 1 },
+  next: 'ch1_lib_end'
+},
+'ch1_lib_end': {
+  speaker: null, chapter: 'ch1',
+  text: ['小艾看起来文静温婉，但她说"特藏室"的时候，眼神里有一种……笃定。', '她似乎早就知道会有人来查这件事。'],
+  effects: { storyPoints: 1 },
+  next: 'ch2_start'
+},
+
+// ========================
+//  CHAPTER 2
+// ========================
+'ch2_start': {
+  speaker: null, chapter: 'ch2',
+  text: ['调查在继续。', '你掌握的线索越来越多，但每一个答案都引出了更多的问题。', '那个女孩——她叫什么名字？为什么会在那间教室结束自己的生命？', '那句"对不起"是留给谁的？'],
+  effects: { storyPoints: 1 },
+  bg: 'corridor',
+  next: 'ch2_meet_chen'
+},
+'ch2_meet_chen': {
+  speaker: null, chapter: 'ch2',
+  text: ['这天傍晚，你又一次来到三教。', '在走廊里，你遇到了一个人。', '一个你从没在学校里见过的面孔。'],
+  bg: 'corridor',
+  next: 'ch2_chen_intro'
+},
+'ch2_chen_intro': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['你是新闻社的？', '……', '我建议你别查了。'],
+  effects: { 陈默: 1 },
+  next: 'ch2_chen2'
+},
+'ch2_chen2': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['有些事情，知道答案并不比不知道更好。', '……', '不过看你的表情，你是不会听的。'],
+  next: 'ch2_chen3'
+},
+'ch2_chen3': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['她叫沈雨薇。', '外语系98级。', '她的死……不是简单的"心理问题"。'],
+  effects: { 陈默: 1, storyPoints: 2 },
+  next: 'ch2_chen4'
+},
+'ch2_chen4': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['学校里有一些……不太好的事情。', '她只是受害者之一。', '我说这些不是要吓你，而是想让你知道——', '你查到的"真相"，可能不是你想要的。'],
+  next: 'ch2_chen5'
+},
+'ch2_chen5': {
+  speaker: null, chapter: 'ch2',
+  text: ['陈默说完就走了，留下你一个人站在走廊里。', '他的话像一块石头砸进了平静的水面。', '沈雨薇——这是你第一次知道她的名字。'],
+  effects: { storyPoints: 1 },
+  next: 'ch2_choice1'
+},
+'ch2_choice1': {
+  speaker: null, chapter: 'ch2',
+  text: '接下来你打算怎么做？',
+  choices: [
+    { text: '去找赵教授深入了解', hint: '他是学校的"活历史"', next: 'ch2_prof_zhao', effects: { 赵教授: 2 } },
+    { text: '找小艾申请特藏室资料', hint: '那里可能有校方不愿公开的信息', next: 'ch2_xiaoai', effects: { 小艾: 2 } },
+    { text: '跟陈默再聊聊', hint: '他似乎知道关键信息', next: 'ch2_chen_deep', effects: { 陈默: 2 } },
+    { text: '去门卫室找老张', hint: '他见证了学校几十年的变迁', next: 'ch2_zhang', effects: { 老张: 2 } }
+  ]
+},
+
+/* Branch: Professor Zhao */
+'ch2_prof_zhao': {
+  speaker: null, chapter: 'ch2',
+  text: ['赵教授的办公室在文科楼四楼，堆满了书和资料。', '你说明来意后，他沉默了很久。'],
+  bg: 'classroom',
+  next: 'ch2_zhao1'
+},
+'ch2_zhao1': {
+  speaker: '赵教授', chapter: 'ch2',
+  text: ['沈雨薇……我教过她。', '她是个很优秀的学生，安静，用功，英语口语特别好。'],
+  effects: { 赵教授: 1, storyPoints: 1 },
+  next: 'ch2_zhao2'
+},
+'ch2_zhao2': {
+  speaker: '赵教授', chapter: 'ch2',
+  text: ['她走之前那段时间，确实有些不对劲。', '经常一个人坐在教室里发呆，有时候会突然哭。', '我问过她是不是有什么困难，她只是摇头说没事。'],
+  next: 'ch2_zhao3'
+},
+'ch2_zhao3': {
+  speaker: '赵教授', chapter: 'ch2',
+  text: ['后来我听说……她和当时的一位年轻教师走得很近。', '再后来那位教师突然调走了，她也不对劲了。', '可我没有任何证据，这些都是猜测。'],
+  next: 'ch2_zhao4'
+},
+'ch2_zhao4': {
+  speaker: '赵教授', chapter: 'ch2',
+  text: ['这么多年过去了，我一直觉得……如果我当时再多问一句。', '……', '你既然在查这件事，就把它查清楚吧。', '算是我这个老头子的一个心愿。'],
+  effects: { 赵教授: 2, storyPoints: 2 },
+  next: 'ch2_merge'
+},
+
+/* Branch: Xiao Ai special archives */
+'ch2_xiaoai': {
+  speaker: null, chapter: 'ch2',
+  text: ['第二天下午，你如约来到图书馆特藏室。', '小艾已经在那里等你了。'],
+  bg: 'library',
+  next: 'ch2_xiaoai1'
+},
+'ch2_xiaoai1': {
+  speaker: '小艾', chapter: 'ch2',
+  text: ['进来吧，资料我准备好了。'],
+  effects: { 小艾: 1 },
+  next: 'ch2_xiaoai2'
+},
+'ch2_xiaoai2': {
+  speaker: null, chapter: 'ch2',
+  text: ['她递给你一个灰色的档案盒。里面除了当年那篇报道的完整版——还有几封信。'],
+  next: 'ch2_xiaoai3'
+},
+'ch2_xiaoai3': {
+  speaker: null, chapter: 'ch2',
+  text: ['信是沈雨薇写的。收件人栏是空白的。', '信里的内容很零碎——', '"我不知道该跟谁说……"', '"他说这只是暂时的困难……"', '"他让我不要告诉任何人……"', '最后一封信的日期，是她离开前三天。'],
+  effects: { 小艾: 1, storyPoints: 3 },
+  next: 'ch2_xiaoai4'
+},
+'ch2_xiaoai4': {
+  speaker: '小艾', chapter: 'ch2',
+  text: ['这些信从来没有寄出去过。', '她的遗物一直存放在学校，没人认领。', '我不知道该不该给你看这些……', '但我觉得，应该有人知道她的故事。'],
+  effects: { 小艾: 2 },
+  next: 'ch2_xiaoai5'
+},
+'ch2_xiaoai5': {
+  speaker: null, chapter: 'ch2',
+  text: ['你小心地把信的内容拍了下来。', '每一句话都像一根刺。', '这不是一个简单的"心理问题"。', '这是一个女孩无声的求救——但没有人听见。'],
+  effects: { storyPoints: 2 },
+  next: 'ch2_merge'
+},
+
+/* Branch: Chen Mo deep talk */
+'ch2_chen_deep': {
+  speaker: null, chapter: 'ch2',
+  text: ['你在校园里找到了陈默。他坐在操场边的看台上，像是在等什么人。'],
+  bg: 'outside',
+  next: 'ch2_cd1'
+},
+'ch2_cd1': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['你来了。我就知道你会来。'],
+  effects: { 陈默: 1 },
+  next: 'ch2_cd2'
+},
+'ch2_cd2': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['沈雨薇是我姐姐。', '……', '不同姓对吗？我们随了不同的父母。父母离婚后，我跟了爸，她跟了妈。'],
+  effects: { 陈默: 2, storyPoints: 3 },
+  next: 'ch2_cd3'
+},
+'ch2_cd3': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['我来这个学校，就是为了查清楚她到底经历了什么。', '学校的官方说法是"自杀，原因不明"。', '但我不信。我姐姐她……不是那种会放弃自己的人。'],
+  next: 'ch2_cd4'
+},
+'ch2_cd4': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['我查了几年了，拼凑出了一些东西。', '当年有个老师……姓周，对她做了不该做的事。', '沈雨薇想要举报，但是被压下来了。', '那个老师被调走了，而她……留在这里了。', '永远地留在这里了。'],
+  effects: { storyPoints: 2 },
+  next: 'ch2_cd5'
+},
+'ch2_cd5': {
+  speaker: '陈默', chapter: 'ch2',
+  text: ['为什么会有回声？我不知道。', '但如果你也听到了……也许是她还在等一个答案。', '也许她在等有人能帮她说完那句没说完的话。'],
+  effects: { 陈默: 2 },
+  next: 'ch2_merge'
+},
+
+/* Branch: Old Zhang */
+'ch2_zhang': {
+  speaker: null, chapter: 'ch2',
+  text: ['门卫室里老张正在听收音机。你递了根烟过去，他笑呵呵地让你坐下。'],
+  next: 'ch2_zhang1'
+},
+'ch2_zhang1': {
+  speaker: '老张', chapter: 'ch2',
+  text: ['三教的故事？哈哈，你算问对人了。', '我在这个学校干了二十多年了，什么事不知道。'],
+  effects: { 老张: 1 },
+  next: 'ch2_zhang2'
+},
+'ch2_zhang2': {
+  speaker: '老张', chapter: 'ch2',
+  text: ['那个女孩的事……唉，可惜了。', '我记得她，总是很晚才从教室出来。有时候我就坐在门口，看她一个人走回去。', '她走的那天晚上，也是我值的班。'],
+  next: 'ch2_zhang3'
+},
+'ch2_zhang3': {
+  speaker: '老张', chapter: 'ch2',
+  text: ['那天晚上有人来找过她。一个男的，开着小车。', '他们吵了一架，女孩哭着跑回了教室。', '后来那个男的开走了，再后来……', '第二天早上才发现。'],
+  effects: { 老张: 2, storyPoints: 2 },
+  next: 'ch2_zhang4'
+},
+'ch2_zhang4': {
+  speaker: '老张', chapter: 'ch2',
+  text: ['车牌号？唉年纪大了记不全……好像是皖A·5开头。', '你要真想查，可以去交管那边问问。', '不过我劝你一句——有些事过去就过去了。'],
+  effects: { 老张: 2 },
+  next: 'ch2_merge'
+},
+
+/* Merge point - leads to Chapter 2 end */
+'ch2_merge': {
+  speaker: null, chapter: 'ch2',
+  text: ['你手头的线索越来越清晰了。', '沈雨薇——一个被辜负的女孩，一段被掩埋的真相。', '三十年了，那间教室一直在回响着她的声音。', '而你，是第一个认真去听的人。'],
+  effects: { storyPoints: 2 },
+  next: 'ch2_final_choice'
+},
+'ch2_final_choice': {
+  speaker: null, chapter: 'ch2',
+  text: '距离真相还有一步之遥，你选择怎么做？',
+  choices: [
+    { text: '公开发表报道，让真相见光', hint: '借助舆论的力量', next: 'ch3_publish', effects: { storyPoints: 2 } },
+    { text: '先私下联系陈默，再做决定', hint: '尊重家人的意愿', next: 'ch3_talk_chen', effects: { 陈默: 2 } },
+    { text: '找校领导正式反映', hint: '走正规渠道', next: 'ch3_official', effects: { 林悦: 1 } },
+    { text: '再回一次那间教室', hint: '也许能听到更多', next: 'ch3_echo_final', effects: { storyPoints: 2 } }
+  ]
+},
+
+// ========================
+//  CHAPTER 3 - Endings
+// ========================
+
+/* Ending path A: Publish */
+'ch3_publish': {
+  speaker: null, chapter: 'ch3',
+  text: ['你花了三天时间，把所有材料整理成了一篇完整的报道。', '林悦看过后沉默了很久，然后说："发。"', '报道在校园论坛上引起了轰动。', '很多人留言说，他们也曾在那条走廊里听到过奇怪的声音。', '也有人说，他们认识沈雨薇的家人，感谢有人终于说出了真相。'],
+  next: 'ch3_publish2'
+},
+'ch3_publish2': {
+  speaker: null, chapter: 'ch3',
+  text: ['但这篇报道也给你带来了压力。', '有人打电话来让你"不要多管闲事"。', '你在校园里被人跟踪过。', '甚至有人翻墙删掉了你的帖子。'],
+  next: 'ch3_publish3'
+},
+'ch3_publish3': {
+  speaker: null, chapter: 'ch3',
+  text: ['但你坚持住了。', '因为有更多人站了出来。', '赵教授在教职工大会上提起了这件事。', '小艾把存档的资料复印了一份交给了校报。'],
+  next: 'ch3_publish4'
+},
+'ch3_publish4': {
+  speaker: null, chapter: 'ch3',
+  text: ['一个月后，学校成立了专门的调查组。', '三个月后，一份迟来的道歉被送到了沈雨薇家人的手中。', '那条走廊重新装修了。新的灯光，新的墙漆。', '再也没有人听到过回声。'],
+  next: '_end_route_main'
+},
+
+/* Ending path B: Talk to Chen */
+'ch3_talk_chen': {
+  speaker: null, chapter: 'ch3',
+  text: ['你找到了陈默，把所有资料摊在他面前。', '他看得很仔细，一页一页，一言不发。', '看完后他合上档案，眼睛有些红。'],
+  next: 'ch3_talk_chen2'
+},
+'ch3_talk_chen2': {
+  speaker: '陈默', chapter: 'ch3',
+  text: ['谢谢你。', '……', '老实说，我不知道该怎么办。', '这些年我只想找到真相，但找到之后呢？'],
+  next: 'ch3_talk_chen3'
+},
+'ch3_talk_chen3': {
+  speaker: '陈默', chapter: 'ch3',
+  text: ['发了吧。', '我姐姐……她等这一天等了三十年。', '我不能让她的声音继续困在那条走廊里。'],
+  effects: { 陈默: 2 },
+  next: 'ch3_publish'
+},
+
+/* Ending path C: Official */
+'ch3_official': {
+  speaker: null, chapter: 'ch3',
+  text: ['你通过辅导员联系上了校办。', '接待你的是一个温和的中年男人，自称是校办主任。', '你把自己的调查结果和证据都交了上去。', '他说："学校会认真处理的。"'],
+  next: 'ch3_official2'
+},
+'ch3_official2': {
+  speaker: null, chapter: 'ch3',
+  text: ['然后，石沉大海。', '一个月过去了，没有任何消息。', '你去问辅导员，辅导员让你"别着急"。', '你去问校办，校办说"正在研究"。'],
+  next: 'ch3_official3'
+},
+'ch3_official3': {
+  speaker: '林悦', chapter: 'ch3',
+  text: ['我猜到了。', '这件事牵扯到的人，有些还在学校里。', '他们不会让这件事被翻出来的。'],
+  next: 'ch3_official4'
+},
+'ch3_official4': {
+  speaker: null, chapter: 'ch3',
+  text: ['你走在那条走廊上，回声响了起来。', '这一次，它不再像低语——更像是……哭泣。', '你辜负了她。', '你什么都做不了。'],
+  effects: { storyPoints: 1 },
+  next: '_end_route_official'
+},
+'_end_route_official': {
+  speaker: null, chapter: 'ch3',
+  text: [''],
+  condition: { flag: 'storyPoints', op: '<', val: 12, then: 'ending_4', else: 'ending_3' }
+},
+
+/* Ending path D: Go back to the classroom */
+'ch3_echo_final': {
+  speaker: null, chapter: 'ch3',
+  text: ['晚上十点，你又来到了那条走廊。', '这一次，你没有带手机，没有带录音笔。', '你只是一个人，静静地坐在那间教室的最后一排。', '然后，你听到了。'],
+  bg: 'corridor',
+  next: 'ch3_echo2'
+},
+'ch3_echo2': {
+  speaker: null, chapter: 'ch3',
+  text: ['不是恐怖的声音。', '是一种……悲伤。', '像是积压了三十年的委屈，终于有人愿意听了。'],
+  next: 'ch3_echo3'
+},
+'ch3_echo3': {
+  speaker: null, chapter: 'ch3',
+  text: ['你坐在那里，听了一整夜。', '你不确定自己听到的是不是沈雨薇的声音。', '但你确定了一件事——', '这个世界欠她一个道歉。', '你决定帮她讨回来。'],
+  effects: { storyPoints: 2 },
+  next: 'ch3_publish'
+},
+
+// Routing scenes
+'_end_route_main': {
+  speaker: null, chapter: 'ch3',
+  text: [''],
+  routeEnding: true
+},
+
+// ========================
+//  ENDINGS
+// ========================
+'ending_1': {
+  speaker: null, chapter: 'ch3',
+  text: ['那条走廊重新有了灯光，有了笑声。', '偶尔有晚归的学生经过，再也不会听到奇怪的回声了。', '有人说，那个女孩终于安息了。', '你知道，她只是终于被人听见了。', '', '—— 最佳结局 · 回声归处 ——'],
+  isEnding: true, endingType: 1
+},
+'ending_2': {
+  speaker: null, chapter: 'ch3',
+  text: ['你独自找出了全部的真相。', '你写了一篇报道，发在了自己的博客上。', '有一些人看到了，有一些人转发了。', '但更多的人根本不知道这件事。', '那条走廊依旧安静。', '但你每次经过，还是会听到——', '一声轻轻的叹息。', '', '—— 结局 · 独自真相 ——'],
+  isEnding: true, endingType: 2
+},
+'ending_3': {
+  speaker: null, chapter: 'ch3',
+  text: ['你放弃了。', '不是每条路都通向光明，不是每个真相都能被说出来。', '后来你毕业了，离开了这个学校。', '很多年后你回想起来，不知道自己是做对了还是做错了。', '只知道那条走廊里的回声，大概永远都不会消失。', '', '—— 结局 · 不了了之 ——'],
+  isEnding: true, endingType: 3
+},
+'ending_4': {
+  speaker: null, chapter: 'ch3',
+  text: ['你查了很久，但始终没有找到关键证据。', '最后你得出了一个温和的结论：大概是风声和水管的共振。', '报道发出去了，同学们看了都说"原来如此"。', '但你知道自己在说谎。', '你听到过那个声音，那不是风，不是水管。', '只是你选择了不去深究。', '那条走廊在夜里依然会传来回声。', '而你假装听不见。', '', '—— 结局 · 误解收场 ——'],
+  isEnding: true, endingType: 4
+},
+'ending_5': {
+  speaker: null, chapter: 'ch3',
+  text: ['你查得太深了。', '触及了一些不该触及的东西。', '有一天，你的所有资料都不见了。', '有人警告你："别再查了。"', '你不听。', '然后，你收到了一封来自三十年前的信。', '是沈雨薇写的第一封信。', '你突然意识到——', '她不是因为脆弱才离开的。', '是因为有人不想让她说话。', '而你现在，也站在了同样的位置上。', '', '—— 结局 · 暗流之下 ——'],
+  isEnding: true, endingType: 5
+},
+} // scenes end
+
+}; // STORY end
+
+// ============================================================
+//  ENDING CONDITIONS
+// ============================================================
+function evaluateEnding() {
+  // Ending 1 (最佳): 与林悦、陈默关系好 + 深入调查
+  if ((G.stats['林悦'] || 0) >= 3 && (G.stats['陈默'] || 0) >= 3 && G.storyPoints >= 14) return 'ending_1';
+  // Ending 5 (暗流): 调查过深，触及了不该碰的秘密
+  if (G.storyPoints >= 16 && (G.stats['老张'] || 0) >= 2 && (G.stats['小艾'] || 0) >= 2 && (G.stats['赵教授'] || 0) >= 2) return 'ending_5';
+  // Ending 2 (独自): 查到了真相但伙伴关系不足
+  if (G.storyPoints >= 9) return 'ending_2';
+  // Ending 4 (误解): 调查不够深入
+  if (G.storyPoints >= 5) return 'ending_4';
+  // Ending 3 (不了了之): 几乎没怎么查
+  return 'ending_3';
+}
+
+// ============================================================
+//  GAME ENGINE
+// ============================================================
+
+const dialogueText = document.getElementById('dialogue-text');
+const speakerName = document.getElementById('speaker-name');
+const continueHint = document.getElementById('continue-hint');
+const choicesArea = document.getElementById('choices-area');
+const chapterTitle = document.getElementById('chapter-title');
+const charStats = document.getElementById('char-stats');
+const bgLayer = document.getElementById('bg-layer');
+
+let _typingTimer = null;
+let _typeText = '';
+let _typeIndex = 0;
+let _typeSpeed = 35;
+let _onTypeDone = null;
+let _isTyping = false;
+let _autoAdvance = false;
+let _currentTextPage = 0;
+let _textPages = [];
+let _skipTyping = false;
+let _continueCallback = null;
+let _currentSceneObj = null;
+
+function setBackground(bg) {
+  bgLayer.className = 'bg-layer ' + (bg || 'dark');
+}
+
+function updateCharStats() {
+  let html = '';
+  for (const [name, val] of Object.entries(G.stats)) {
+    if (val > 0) {
+      html += `<span class="char-stat">${name} ♥${val}</span>`;
+    }
+  }
+  charStats.innerHTML = html;
+}
+
+function updateChapterTitle() {
+  const meta = STORY.meta.chapters;
+  chapterTitle.textContent = meta[G.chapter] || G.chapter;
+}
+
+function typeText(text, speed = 35, done) {
+  if (_typingTimer) clearInterval(_typingTimer);
+  dialogueText.innerHTML = '';
+  _isTyping = true;
+  _skipTyping = false;
+  _typeText = text;
+  _typeIndex = 0;
+  _typeSpeed = speed;
+  _onTypeDone = done;
+  continueHint.style.display = 'none';
+
+  _typingTimer = setInterval(() => {
+    if (_skipTyping) {
+      clearInterval(_typingTimer);
+      dialogueText.innerHTML = _typeText;
+      _isTyping = false;
+      continueHint.style.display = 'block';
+      if (_onTypeDone) _onTypeDone();
+      return;
+    }
+    if (_typeIndex < _typeText.length) {
+      const ch = _typeText[_typeIndex];
+      dialogueText.innerHTML += ch;
+      _typeIndex++;
+      // auto-scroll
+      const area = document.getElementById('scene-area');
+      area.scrollTop = area.scrollHeight;
+    } else {
+      clearInterval(_typingTimer);
+      _isTyping = false;
+      // ending with cursor blink class
+      dialogueText.innerHTML += '<span class="cursor"> </span>';
+      continueHint.style.display = 'block';
+      if (_onTypeDone) _onTypeDone();
+    }
+  }, speed);
+}
+
+function skipType() {
+  if (_isTyping) {
+    _skipTyping = true;
+  }
+}
+
+function showScene(sceneId) {
+  _continueCallback = null;
+  _currentTextPage = 0;
+  _currentSceneId = sceneId;
+  const scene = STORY.scenes[sceneId];
+  if (!scene) {
+    console.error('Scene not found:', sceneId);
+    return;
+  }
+  _currentSceneObj = scene;
+
+  // Set bg
+  setBackground(scene.bg || null);
+
+  // Chapter
+  if (scene.chapter) {
+    G.chapter = scene.chapter;
+    updateChapterTitle();
+  }
+
+  // Effects
+  if (scene.effects) {
+    for (const [k, v] of Object.entries(scene.effects)) {
+      if (k === 'storyPoints') G.storyPoints += v;
+      else if (G.stats[k] !== undefined) G.stats[k] = (G.stats[k] || 0) + v;
+      else G.flags[k] = v;
+    }
+    updateCharStats();
+  }
+
+  // Store history
+  if (G.history[G.history.length - 1] !== sceneId) {
+    G.history.push(sceneId);
+  }
+
+  // Handle ending
+  if (scene.isEnding) {
+    showEnding(scene.endingType);
+    return;
+  }
+  // Handle ending routing
+  if (scene.routeEnding) {
+    const endId = evaluateEnding();
+    showScene(endId);
+    return;
+  }
+
+  // Prepare text pages
+  const texts = Array.isArray(scene.text) ? scene.text : [scene.text];
+  _textPages = texts;
+
+  // Show speaker
+  if (scene.speaker) {
+    speakerName.textContent = '『 ' + scene.speaker + ' 』';
+    speakerName.className = '';
+  } else {
+    speakerName.textContent = '—— 旁白 ——';
+    speakerName.className = 'narrator';
+  }
+
+  // Show first page
+  showTextPage(0);
+}
+
+function showTextPage(pageIndex) {
+  choicesArea.style.display = 'none';
+  choicesArea.innerHTML = '';
+  _choicesActive = false;
+  _currentTextPage = pageIndex;
+
+  if (pageIndex >= _textPages.length) {
+    // All pages shown, check for choices or auto-advance
+    const scene = _currentSceneObj;
+    if (scene.isEnding) {
+      showEnding(scene.endingType);
+      return;
+    }
+    if (scene.routeEnding) {
+      const endId = evaluateEnding();
+      showScene(endId);
+      return;
+    }
+    if (scene.choices && scene.choices.length > 0) {
+      showChoices(scene);
+    } else if (scene.next) {
+      _continueCallback = () => {
+        // Check if next scene has conditions
+        const nextScene = STORY.scenes[scene.next];
+        if (nextScene && nextScene.condition) {
+          const cond = nextScene.condition;
+          const val = G.stats[cond.flag] !== undefined ? G.stats[cond.flag] : (G.flags[cond.flag] !== undefined ? G.flags[cond.flag] : (G[cond.flag] !== undefined ? G[cond.flag] : 0));
+          const match = compareOp(val, cond.op, cond.val);
+          showScene(match ? cond.then : cond.else);
+        } else {
+          showScene(scene.next);
+        }
+      };
+      continueHint.style.display = 'block';
+      continueHint.textContent = '▼ 点击继续';
+    } else {
+      // End of scene without next or choices - just show continue hint
+      continueHint.style.display = 'block';
+      continueHint.textContent = '▲ 剧情结束';
+    }
+    return;
+  }
+
+  const text = _textPages[pageIndex];
+  continueHint.style.display = 'none';
+
+  if (text === '') {
+    // Empty line (used for spacing in endings)
+    dialogueText.innerHTML = '<br>';
+    setTimeout(() => showTextPage(pageIndex + 1), 200);
+    return;
+  }
+
+  typeText(text, 35, () => {
+    // After typing, if there's a next page, show continue
+    if (pageIndex + 1 < _textPages.length) {
+      continueHint.style.display = 'block';
+      continueHint.textContent = '▼ 继续';
+      _continueCallback = () => showTextPage(pageIndex + 1);
+    } else {
+      // Last page - check choices or next
+      const scene = _currentSceneObj;
+      if (scene.choices && scene.choices.length > 0) {
+        showChoices(scene);
+      } else if (scene.next) {
+        continueHint.style.display = 'block';
+        continueHint.textContent = '▼ 点击继续';
+        _continueCallback = () => showScene(scene.next);
+      } else {
+        continueHint.textContent = '▲ 完结';
+        continueHint.style.display = 'block';
+      }
+    }
+  });
+}
+
+function showChoices(scene) {
+  choicesArea.innerHTML = '';
+  choicesArea.style.display = 'flex';
+  continueHint.style.display = 'none';
+  _choicesActive = true;
+
+  scene.choices.forEach((choice, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = choice.text + (choice.hint ? `<span class="choice-hint">→ ${choice.hint}</span>` : '');
+    btn.addEventListener('click', () => {
+      if (!_choicesActive) return;
+      _choicesActive = false;
+      // Apply effects
+      if (choice.effects) {
+        for (const [k, v] of Object.entries(choice.effects)) {
+          if (k === 'storyPoints') G.storyPoints += v;
+          else if (G.stats[k] !== undefined) G.stats[k] = (G.stats[k] || 0) + v;
+          else G.flags[k] = v;
+        }
+        updateCharStats();
+      }
+      // Record choice
+      G.flags['last_choice_' + scene.name] = choice.text;
+      showScene(choice.next);
+    });
+    choicesArea.appendChild(btn);
+  });
+}
+
+function compareOp(val, op, target) {
+  switch (op) {
+    case '>=': return val >= target;
+    case '<=': return val <= target;
+    case '>': return val > target;
+    case '<': return val < target;
+    case '==': return val === target;
+    case '!=': return val !== target;
+    default: return val >= target;
+  }
+}
+
+function continueText() {
+  if (_isTyping) {
+    skipType();
+    return;
+  }
+  if (_choicesActive) return;
+  if (_continueCallback) {
+    const cb = _continueCallback;
+    _continueCallback = null;
+    cb();
+  }
+}
+
+function showEnding(type) {
+  const endings = {
+    1: { title: '最佳结局 · 回声归处', desc: '你听到了她的声音，并将它传递给了世界。\n那条走廊终于归于宁静。\n有些声音，只要有人愿意听，就永远不会消失。', cls: 'ending-ending1' },
+    2: { title: '结局 · 独自真相', desc: '你找到了真相，但独自一人。\n也许有些路注定要一个人走。\n但那句"对不起"，依然在风中飘荡。', cls: 'ending-ending2' },
+    3: { title: '结局 · 不了了之', desc: '生活总是推着我们往前走。\n有些故事，没有开始，就结束了。\n只是偶尔路过那条走廊时，你还会愣一下。', cls: 'ending-ending3' },
+    4: { title: '结局 · 误解收场', desc: '你用理性安抚了恐惧。\n但你知道那个声音意味着什么。\n你只是选择了不去听见。', cls: 'ending-ending4' },
+    5: { title: '结局 · 暗流之下', desc: '有些真相，一旦触碰就无法回头。\n你终于知道为什么那条走廊会有回声了。\n但现在，你也被困在了回声里。', cls: 'ending-ending5' }
+  };
+  const e = endings[type] || endings[3];
+
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('ending-screen').style.display = 'flex';
+  document.getElementById('ending-title').textContent = e.title;
+  document.getElementById('ending-title').className = 'ending-title ' + e.cls;
+  document.getElementById('ending-desc').textContent = e.desc;
+
+  // Auto-save on ending
+  G.flags['ending'] = type;
+  autoSave();
+}
+
+function backToTitle() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('ending-screen').style.display = 'none';
+  document.getElementById('title-screen').style.display = 'flex';
+}
+
+// ============================================================
+//  SAVE / LOAD
+// ============================================================
+function autoSave() {
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  saves['auto'] = {
+    scene: _currentSceneId,
+    flags: JSON.parse(JSON.stringify(G.flags)),
+    stats: JSON.parse(JSON.stringify(G.stats)),
+    history: [...G.history],
+    chapter: G.chapter,
+    storyPoints: G.storyPoints,
+    page: _currentTextPage,
+    textPages: _textPages,
+    timestamp: Date.now(),
+    auto: true
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saves));
+}
+
+function saveToSlot(slot) {
+  if (!_currentSceneId) return;
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  saves[slot] = {
+    scene: _currentSceneId,
+    flags: JSON.parse(JSON.stringify(G.flags)),
+    stats: JSON.parse(JSON.stringify(G.stats)),
+    history: [...G.history],
+    chapter: G.chapter,
+    storyPoints: G.storyPoints,
+    page: _currentTextPage,
+    textPages: _textPages,
+    timestamp: Date.now(),
+    auto: false
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saves));
+  renderSaveSlots();
+  renderLoadSlots();
+}
+
+function loadFromSlot(slot) {
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  const data = saves[slot];
+  if (!data) return;
+
+  G.flags = JSON.parse(JSON.stringify(data.flags));
+  G.stats = JSON.parse(JSON.stringify(data.stats));
+  G.history = [...data.history];
+  G.chapter = data.chapter;
+  G.storyPoints = data.storyPoints || 0;
+  _currentTextPage = data.page || 0;
+  _textPages = data.textPages || [];
+
+  updateCharStats();
+  updateChapterTitle();
+  showLoadPanel(false);
+  showScene(data.scene);
+}
+
+function showSavePanel(show) {
+  document.getElementById('save-panel').classList.toggle('active', show);
+  if (show) renderSaveSlots();
+}
+function showLoadPanel(show) {
+  document.getElementById('load-panel').classList.toggle('active', show);
+  if (show) renderLoadSlots();
+}
+
+function renderSaveSlots() {
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  const container = document.getElementById('save-slots');
+  container.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const slot = saves[i];
+    const div = document.createElement('div');
+    div.className = 'save-slot';
+    if (slot && !slot.auto) {
+      const time = new Date(slot.timestamp);
+      div.innerHTML = `<strong>存档位 ${i}</strong><span class="slot-time">${time.toLocaleString('zh-CN')} · ${slot.chapter}</span><span class="slot-scene">剧情进度: ${slot.storyPoints || 0} 线索</span>`;
+      div.addEventListener('click', () => saveToSlot(i));
+    } else {
+      div.innerHTML = `<strong>存档位 ${i}</strong><span class="slot-time">—— 空 ——</span>`;
+      div.addEventListener('click', () => saveToSlot(i));
+    }
+    container.appendChild(div);
+  }
+}
+function renderLoadSlots() {
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  const container = document.getElementById('load-slots');
+  container.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const slot = saves[i];
+    const div = document.createElement('div');
+    div.className = 'save-slot';
+    if (slot && !slot.auto) {
+      const time = new Date(slot.timestamp);
+      div.innerHTML = `<strong>存档位 ${i}</strong><span class="slot-time">${time.toLocaleString('zh-CN')} · ${slot.chapter}</span><span class="slot-scene">剧情进度: ${slot.storyPoints || 0} 线索</span>`;
+      div.addEventListener('click', () => { loadFromSlot(i); });
+    } else {
+      div.innerHTML = `<strong>存档位 ${i}</strong><span class="slot-time">—— 空 ——</span>`;
+    }
+    container.appendChild(div);
+  }
+  // Auto-save slot
+  const auto = saves['auto'];
+  if (auto) {
+    const time = new Date(auto.timestamp);
+    const div = document.createElement('div');
+    div.className = 'save-slot';
+    div.innerHTML = `<strong>自动存档</strong><span class="slot-time">${time.toLocaleString('zh-CN')} · ${auto.chapter}</span><span class="slot-scene">剧情进度: ${auto.storyPoints || 0} 线索</span>`;
+    div.addEventListener('click', () => loadFromSlot('auto'));
+    container.prepend(div);
+  }
+}
+
+// ============================================================
+//  HISTORY
+// ============================================================
+function showHistory() {
+  const count = Math.min(G.history.length, 30);
+  const recent = G.history.slice(-count);
+  let text = '=== 对话记录 ===\n\n';
+  for (const id of recent) {
+    const scene = STORY.scenes[id];
+    if (scene) {
+      const speaker = scene.speaker || '旁白';
+      const firstText = Array.isArray(scene.text) ? scene.text[0] : scene.text;
+      text += `【${speaker}】${firstText.substring(0, 30)}${firstText.length > 30 ? '…' : ''}\n`;
+    }
+  }
+  alert(text);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+function startGame() {
+  // Reset state
+  G.scene = null;
+  G.flags = {};
+  G.stats = { 林悦: 0, 陈默: 0, 苏晓: 0, 赵教授: 0, 小艾: 0, 老张: 0 };
+  G.history = [];
+  G.chapter = 'prologue';
+  G.storyPoints = 0;
+  _currentTextPage = 0;
+  _textPages = [];
+
+  updateCharStats();
+  updateChapterTitle();
+
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.getElementById('ending-screen').style.display = 'none';
+
+  showScene('prologue_1');
+}
+
+// Keyboard controls
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (_choicesActive) return;
+    continueText();
+  }
+  if (e.key === 's' || e.key === 'S') {
+    if (document.getElementById('game-screen').style.display === 'flex') {
+      showSavePanel(true);
+    }
+  }
+  if (e.key === 'l' || e.key === 'L') {
+    if (document.getElementById('game-screen').style.display === 'flex') {
+      showLoadPanel(true);
+    }
+  }
+});
+
+// Click on dialogue to continue
+document.getElementById('dialogue-text').addEventListener('click', () => {
+  if (_isTyping) skipType();
+  else if (!_choicesActive) continueText();
+});
+
+// Auto-save when progressing to important scenes
+const _origShowScene = showScene;
+showScene = function(sceneId) {
+  _origShowScene(sceneId);
+  if (sceneId && sceneId.startsWith('ch2_') || sceneId.startsWith('ch3_')) {
+    autoSave();
+  }
+};
+
+console.log('🎮 回声回廊 — 游戏已加载完成');
+console.log('💡 快捷键: 空格/回车=继续  S=存档  L=读档');
+</script>
+</body>
+</html>
